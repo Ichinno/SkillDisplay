@@ -68,12 +68,21 @@ export default function Action({ actionId, additionalClasses }) {
 
 		let current = true
 		void (async () => {
-			const data = await (await fetch(`https://xivapi.com/Action/${actionId}?columns=Icon,Name,ActionCategoryTargetID`, {
-				mode: "cors"
-			})).json()
-			if (current) {
-				actionMap.set(actionId, data)
-				setApiData(data)
+			try {
+				const response = await fetch(`https://v2.xivapi.com/api/sheet/Action/${actionId}?fields=Icon,Name,ActionCategory`, {
+					mode: "cors"
+				})
+				if (!response.ok) throw new Error(`XIVAPI request failed with status ${response.status}`)
+
+				const data = await response.json()
+				if (!data.fields?.Icon?.path) throw new Error("XIVAPI response has no action icon")
+
+				if (current) {
+					actionMap.set(actionId, data.fields)
+					setApiData(data.fields)
+				}
+			} catch (error) {
+				if (current) console.error(`Failed to load action ${actionId}`, error)
 			}
 		})()
 
@@ -90,11 +99,11 @@ export default function Action({ actionId, additionalClasses }) {
 		<img
 			className={
 				gcdOverrides.has(actionId) ||
-				(!ogcdOverrides.has(actionId) && apiData.ActionCategoryTargetID !== 4)
+				(!ogcdOverrides.has(actionId) && apiData.ActionCategory?.value !== 4)
 					? `gcd ${additionalClasses}`
 					: `ogcd ${additionalClasses}`
 			}
-			src={`https://xivapi.com/${apiData.Icon}`}
+			src={`https://v2.xivapi.com/api/asset?path=${apiData.Icon.path}&format=png`}
 			alt={apiData.Name || ""}
 		/>
 	)

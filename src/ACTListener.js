@@ -30,13 +30,32 @@ function listenActWebSocket(callback) {
 }
 
 function listenOverlayPlugin(callback) {
+	let closed = false
 	const listener = e => {
-		callback(...e.detail)
+		if (e.type === "LogLine") {
+			callback(...e.line)
+		} else if (e.type === "ChangePrimaryPlayer") {
+			callback({ charID: e.charID, charName: e.charName })
+		}
 	}
 
-	document.addEventListener("onLogLine", listener)
+	const subscribe = () => {
+		if (closed) return
+		if (!window.OverlayPluginApi?.ready) {
+			setTimeout(subscribe, 100)
+			return
+		}
+
+		window.__OverlayCallback = listener
+		window.OverlayPluginApi.callHandler(JSON.stringify({
+			call: "subscribe",
+			events: ["LogLine", "ChangePrimaryPlayer"]
+		}), () => {})
+	}
+
+	subscribe()
 
 	return () => {
-		document.removeEventListener("onLogLine", listener)
+		closed = true
 	}
 }
